@@ -1,0 +1,5 @@
+.codex/
+.next/
+node_modules/
+work-*
+*.tsbuildinfo
