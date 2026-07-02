@@ -53,11 +53,10 @@
     radial-gradient(ellipse at 78% 24%, color-mix(in srgb, var(--lux-secondary) 64%, transparent) 0 12%, transparent 38%),
     radial-gradient(ellipse at 66% 84%, color-mix(in srgb, var(--lux-accent) 34%, transparent) 0 10%, transparent 34%),
     radial-gradient(ellipse at 28% 78%, color-mix(in srgb, var(--lux-bg-b) 84%, transparent) 0 20%, transparent 46%);
-  filter: blur(44px) saturate(1.12);
-  mix-blend-mode: screen;
-  opacity: 0.5;
+  filter: none;
+  mix-blend-mode: normal;
+  opacity: 0.36;
   will-change: transform;
-  animation: meshBreathe 12s ease-in-out infinite;
 }
 
 .aurora {
@@ -73,18 +72,17 @@
       color-mix(in srgb, var(--lux-bg-a) 46%, transparent) 288deg,
       transparent 360deg
     );
-  filter: blur(38px);
+  filter: blur(16px);
   opacity: var(--lux-aurora);
-  mix-blend-mode: screen;
+  mix-blend-mode: normal;
   mask-image: radial-gradient(ellipse at 50% 46%, #000 0 48%, transparent 74%);
   will-change: transform, opacity;
-  animation: auroraFold 15s ease-in-out infinite;
 }
 
 .chromaClouds {
   inset: -8%;
-  opacity: 0.5;
-  mix-blend-mode: screen;
+  opacity: 0.32;
+  mix-blend-mode: normal;
   will-change: transform;
 }
 
@@ -94,9 +92,8 @@
   width: clamp(360px, 42vw, 760px);
   height: clamp(280px, 36vw, 600px);
   border-radius: 42% 58% 63% 37% / 48% 44% 56% 52%;
-  filter: blur(54px);
-  opacity: 0.2;
-  animation: chromaDrift 18s ease-in-out infinite;
+  filter: blur(18px);
+  opacity: 0.12;
 }
 
 .chromaClouds span:nth-child(1) {
@@ -109,21 +106,19 @@
   right: -10%;
   top: 18%;
   background: color-mix(in srgb, var(--lux-secondary) 72%, transparent);
-  animation-delay: -6s;
 }
 
 .chromaClouds span:nth-child(3) {
   left: 30%;
   bottom: -18%;
   background: color-mix(in srgb, var(--lux-bg-a) 78%, var(--lux-accent) 22%);
-  animation-delay: -11s;
 }
 
 .lightBeams {
   inset: -10% -16%;
-  opacity: 0.28;
+  opacity: 0.2;
   filter: blur(0.2px);
-  mix-blend-mode: screen;
+  mix-blend-mode: normal;
   will-change: transform;
 }
 
@@ -134,8 +129,8 @@
   width: clamp(90px, 11vw, 190px);
   transform-origin: top center;
   background: linear-gradient(180deg, color-mix(in srgb, var(--lux-accent) 38%, transparent), transparent 72%);
-  filter: blur(16px);
-  opacity: 0.34;
+  filter: blur(8px);
+  opacity: 0.24;
 }
 
 .lightBeams span:nth-child(1) {
@@ -157,7 +152,7 @@
 }
 
 .particles {
-  opacity: 0.58;
+  opacity: 0.36;
   will-change: transform;
 }
 
@@ -169,16 +164,16 @@
   height: var(--particle-size);
   border-radius: 999px;
   background: color-mix(in srgb, var(--lux-accent) 86%, #ffffff 14%);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--lux-accent) 58%, transparent);
-  opacity: 0.44;
-  animation: particleFloat var(--particle-duration) ease-in-out var(--particle-delay) infinite;
+  opacity: 0.32;
 }
 
 .noise {
-  width: 100%;
-  height: 100%;
-  opacity: 0.055;
+  opacity: 0.035;
   mix-blend-mode: overlay;
+  background-image:
+    radial-gradient(circle at 25% 25%, rgba(255, 255, 255, 0.34) 0 1px, transparent 1.4px),
+    radial-gradient(circle at 75% 65%, rgba(0, 0, 0, 0.4) 0 1px, transparent 1.4px);
+  background-size: 4px 4px, 5px 5px;
 }
 
 .mouseSpotlight {
@@ -189,7 +184,8 @@
     transparent 36%
   );
   mix-blend-mode: screen;
-  opacity: 0.72;
+  opacity: 0.46;
+  transition: background 160ms linear;
 }
 
 .productHalo {
@@ -197,7 +193,7 @@
     radial-gradient(ellipse at 50% 44%, rgba(255, 248, 220, 0.2) 0 7%, rgba(255, 230, 165, 0.08) 18%, transparent 39%),
     radial-gradient(ellipse at 50% 68%, rgba(255, 210, 112, 0.12) 0 10%, transparent 31%);
   mix-blend-mode: screen;
-  opacity: 0.92;
+  opacity: 0.82;
 }
 
 .vignette {
@@ -207,60 +203,13 @@
   opacity: var(--lux-vignette);
 }
 
-@keyframes meshBreathe {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-
-  50% {
-    transform: translate3d(1.5%, -1.5%, 0) scale(1.04);
-  }
-}
-
-@keyframes auroraFold {
-  0%,
-  100% {
-    transform: translate3d(-1%, 0, 0) rotate(-2deg) scale(1);
-  }
-
-  50% {
-    transform: translate3d(2%, -2%, 0) rotate(3deg) scale(1.05);
-  }
-}
-
-@keyframes chromaDrift {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) rotate(0deg);
-  }
-
-  50% {
-    transform: translate3d(4%, -5%, 0) rotate(8deg);
-  }
-}
-
-@keyframes particleFloat {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0);
-    opacity: 0.16;
-  }
-
-  48% {
-    transform: translate3d(16px, -34px, 0);
-    opacity: 0.56;
-  }
-}
-
 @media (max-width: 720px) {
   .meshGradient {
-    filter: blur(34px) saturate(1.08);
-    opacity: 0.44;
+    opacity: 0.3;
   }
 
   .aurora {
-    filter: blur(30px);
+    filter: blur(10px);
   }
 
   .chromaClouds span {

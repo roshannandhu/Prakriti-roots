@@ -1,7 +1,7 @@
 "use client";
 
-import { ContactShadows, Environment, useGLTF, useTexture } from "@react-three/drei";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Environment, useGLTF, useTexture } from "@react-three/drei";
+import { Canvas, useThree } from "@react-three/fiber";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import {
@@ -59,14 +59,15 @@ export function HairOilScene({
         aria-label="Animated hair oil bottle with cap, herbs, pouring oil, and final sealed bottle"
         className={styles.canvas}
         camera={{ position: [CAMERA_START.x, CAMERA_START.y, CAMERA_START.z], fov: 43, near: 0.1, far: 80 }}
-        dpr={[1, 1.8]}
-        gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
+        dpr={[0.75, 1.25]}
+        frameloop="demand"
+        performance={{ min: 0.5, debounce: 300 }}
+        gl={{ antialias: false, alpha: true, depth: true, stencil: false, powerPreference: "high-performance" }}
         onCreated={({ gl }) => {
           gl.outputColorSpace = THREE.SRGBColorSpace;
           gl.toneMapping = THREE.ACESFilmicToneMapping;
           gl.toneMappingExposure = 1.05;
         }}
-        shadows
       >
         <Suspense fallback={null}>
           <SceneContent
@@ -96,7 +97,7 @@ function SceneContent({
   reducedMotion: boolean;
   onProgress?: (progress: number) => void;
 }) {
-  const { camera, viewport } = useThree();
+  const { camera, invalidate, viewport } = useThree();
   const bottleRigRef = useRef<THREE.Group>(null);
   const bottleBodyRef = useRef<THREE.Group>(null);
   const capRef = useRef<THREE.Group>(null);
@@ -161,37 +162,23 @@ function SceneContent({
     if (!sceneRefs) return undefined;
 
     camera.position.set(CAMERA_START.x, CAMERA_START.y, CAMERA_START.z);
+    camera.lookAt(0, 0.16, 0);
     applyInitialState(sceneRefs, ingredientAssets);
+    invalidate();
 
     if (reducedMotion) {
       applyReducedMotionState(sceneRefs, camera, ingredientAssets);
       onProgress?.(1);
+      invalidate();
       return undefined;
     }
 
-    const timeline = buildScrollTimeline(sceneRefs, camera, ingredientAssets, onProgress);
+    const timeline = buildScrollTimeline(sceneRefs, camera, ingredientAssets, invalidate, onProgress);
     return () => {
       timeline.scrollTrigger?.kill();
       timeline.kill();
     };
-  }, [camera, getSceneRefs, ingredientAssets, onProgress, reducedMotion]);
-
-  useFrame((state) => {
-    const sceneRefs = getSceneRefs();
-    if (!sceneRefs) return;
-    camera.lookAt(0, 0.16, 0);
-
-    if (!reducedMotion) {
-      sceneRefs.oilOrb.rotation.y = 0;
-      sceneRefs.oilOrb.rotation.z = Math.sin(state.clock.elapsedTime * 0.8) * 0.035;
-      sceneRefs.blendGroup.rotation.z = Math.sin(state.clock.elapsedTime * 2.1) * 0.14;
-      sceneRefs.blendGroup.rotation.y = Math.sin(state.clock.elapsedTime * 1.2) * 0.12;
-      sceneRefs.ingredientRefs.forEach((ingredient, index) => {
-        ingredient.rotation.y = Math.sin(state.clock.elapsedTime * 0.35 + index) * 0.035;
-        ingredient.rotation.z = Math.sin(state.clock.elapsedTime * 1.4 + index) * 0.08;
-      });
-    }
-  });
+  }, [camera, getSceneRefs, ingredientAssets, invalidate, onProgress, reducedMotion]);
 
   const isCompactViewport = viewport.width < 5;
   const sceneScale = isCompactViewport ? 0.78 : viewport.width < 8 ? 1 : 1.12;
@@ -202,8 +189,8 @@ function SceneContent({
       <fog attach="fog" args={["#fbf5e8", 8.4, 17]} />
       <ambientLight intensity={0.68} />
       <hemisphereLight color="#fff5df" groundColor="#102a20" intensity={0.44} />
-      <directionalLight position={[-3.6, 5.6, 4.2]} intensity={2.05} castShadow shadow-mapSize={[1024, 1024]} />
-      <spotLight position={[3.2, 5.2, 3.8]} angle={0.46} penumbra={0.7} intensity={3.1} castShadow />
+      <directionalLight position={[-3.6, 5.6, 4.2]} intensity={2.05} />
+      <spotLight position={[3.2, 5.2, 3.8]} angle={0.46} penumbra={0.7} intensity={3.1} />
       <pointLight position={[-2.9, 1.9, 2.4]} intensity={1.25} color="#c79535" />
       <pointLight position={[2.5, 1.15, -2.6]} intensity={0.68} color="#e9d6ad" />
       <Environment preset="studio" environmentIntensity={1.05} />
@@ -239,7 +226,7 @@ function SceneContent({
         <PourPipe pipeMaterialRef={pipeMaterialRef} oilMaterialRef={oilMaterialRef} />
       </group>
 
-      <ContactShadows position={[0, -1.72, 0]} opacity={0.28} scale={6.5} blur={2.8} far={4} />
+      <GroundShadow />
     </>
   );
 }
@@ -310,6 +297,7 @@ function buildScrollTimeline(
   refs: BottleRefs,
   camera: THREE.Camera,
   ingredientAssets: IngredientConfig[],
+  invalidate: () => void,
   onProgress?: (progress: number) => void,
 ) {
   const timeline = gsap.timeline({
@@ -320,7 +308,11 @@ function buildScrollTimeline(
       end: "bottom bottom",
       scrub: 1,
       invalidateOnRefresh: true,
-      onUpdate: (self) => onProgress?.(self.progress),
+      onUpdate: (self) => {
+        camera.lookAt(0, 0.16, 0);
+        invalidate();
+        onProgress?.(self.progress);
+      },
     },
   });
 
@@ -420,6 +412,15 @@ function ExternalBottleModel({ url }: { url: string }) {
   return <primitive object={gltf.scene} scale={1.35} position={[0, -0.04, 0]} />;
 }
 
+function GroundShadow() {
+  return (
+    <mesh position={[0, -1.72, 0.08]} rotation={[-Math.PI / 2, 0, 0]} scale={[1.45, 0.48, 1]} renderOrder={2}>
+      <circleGeometry args={[1, 32]} />
+      <meshBasicMaterial color="#000000" transparent opacity={0.28} depthWrite={false} />
+    </mesh>
+  );
+}
+
 function ProceduralBottle({
   mouthRef,
   mouthMaterialRef,
@@ -486,8 +487,8 @@ function BottleShell() {
   );
 
   return (
-    <mesh castShadow receiveShadow>
-      <latheGeometry args={[profile, 128]} />
+    <mesh>
+      <latheGeometry args={[profile, 72]} />
       <meshPhysicalMaterial
         color="#070908"
         roughness={0.34}
@@ -503,7 +504,7 @@ function BottleWrap() {
   return (
     <group>
       <mesh position={[0, -0.44, 0]} renderOrder={35}>
-        <cylinderGeometry args={[0.517, 0.517, 2.08, 128, 1, true]} />
+        <cylinderGeometry args={[0.517, 0.517, 2.08, 72, 1, true]} />
         <meshPhysicalMaterial
           color="#031812"
           roughness={0.48}
@@ -513,11 +514,11 @@ function BottleWrap() {
         />
       </mesh>
       <mesh position={[0, 0.62, 0]} rotation={[Math.PI / 2, 0, 0]} renderOrder={38}>
-        <torusGeometry args={[0.516, 0.006, 10, 128]} />
+        <torusGeometry args={[0.516, 0.006, 8, 72]} />
         <meshStandardMaterial color="#e5dcc5" roughness={0.32} metalness={0.24} />
       </mesh>
       <mesh position={[0, -1.48, 0]} rotation={[Math.PI / 2, 0, 0]} renderOrder={38}>
-        <torusGeometry args={[0.51, 0.006, 10, 128]} />
+        <torusGeometry args={[0.51, 0.006, 8, 72]} />
         <meshStandardMaterial color="#e5dcc5" roughness={0.32} metalness={0.24} />
       </mesh>
     </group>
@@ -541,7 +542,7 @@ function CurvedLabelPanel({
   y: number;
   renderOrder: number;
 }) {
-  const geometry = useMemo(() => createCurvedPanelGeometry(radius, height, arc, 56, 24), [arc, height, radius]);
+  const geometry = useMemo(() => createCurvedPanelGeometry(radius, height, arc, 36, 14), [arc, height, radius]);
 
   return (
     <mesh geometry={geometry} position={[0, y, 0]} rotation={[0, centerAngle, 0]} renderOrder={renderOrder}>
@@ -560,16 +561,16 @@ function CurvedLabelPanel({
 function BottleNeck() {
   return (
     <group>
-      <mesh castShadow receiveShadow position={[0, 1.16, 0]}>
-        <cylinderGeometry args={[0.235, 0.255, 0.34, 96]} />
+      <mesh position={[0, 1.16, 0]}>
+        <cylinderGeometry args={[0.235, 0.255, 0.34, 64]} />
         <meshPhysicalMaterial color="#070908" roughness={0.24} metalness={0.2} clearcoat={0.95} />
       </mesh>
       <mesh position={[0, 1.3, 0]} rotation={[Math.PI / 2, 0, 0]} renderOrder={39}>
-        <torusGeometry args={[0.244, 0.017, 14, 96]} />
+        <torusGeometry args={[0.244, 0.017, 10, 64]} />
         <meshStandardMaterial color="#080808" roughness={0.18} metalness={0.32} />
       </mesh>
       <mesh position={[0, 1.02, 0]} rotation={[Math.PI / 2, 0, 0]} renderOrder={39}>
-        <torusGeometry args={[0.262, 0.015, 14, 96]} />
+        <torusGeometry args={[0.262, 0.015, 10, 64]} />
         <meshStandardMaterial color="#111110" roughness={0.22} metalness={0.24} />
       </mesh>
     </group>
@@ -637,8 +638,8 @@ function BottleMouth({
 }) {
   return (
     <group ref={groupRef} position={[0, 1.29, 0]} scale={0.001}>
-      <mesh castShadow>
-        <cylinderGeometry args={[0.12, 0.15, 0.13, 72]} />
+      <mesh>
+        <cylinderGeometry args={[0.12, 0.15, 0.13, 48]} />
         <meshPhysicalMaterial
           ref={materialRef}
           color="#090b0b"
@@ -650,7 +651,7 @@ function BottleMouth({
         />
       </mesh>
       <mesh position={[0, 0.075, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[0.13, 0.009, 12, 72]} />
+        <torusGeometry args={[0.13, 0.009, 8, 48]} />
         <meshStandardMaterial
           ref={lipMaterialRef}
           color="#c89a39"
@@ -697,7 +698,7 @@ function BottleFill({
 function BottleGlow({ materialRef }: { materialRef: RefObject<THREE.MeshBasicMaterial | null> }) {
   return (
     <mesh position={[0, -0.4, 0.2]} scale={[0.9, 1.65, 0.9]}>
-      <sphereGeometry args={[0.62, 48, 48]} />
+      <sphereGeometry args={[0.62, 28, 24]} />
       <meshBasicMaterial ref={materialRef} color="#c89633" transparent opacity={0.08} depthWrite={false} />
     </mesh>
   );
@@ -706,8 +707,8 @@ function BottleGlow({ materialRef }: { materialRef: RefObject<THREE.MeshBasicMat
 function BottleCap({ refObject }: { refObject: RefObject<THREE.Group | null> }) {
   return (
     <group ref={refObject} position={[0, 1.62, 0]}>
-      <mesh castShadow receiveShadow renderOrder={48}>
-        <cylinderGeometry args={[0.31, 0.32, 0.72, 96, 1, true]} />
+      <mesh renderOrder={48}>
+        <cylinderGeometry args={[0.31, 0.32, 0.72, 64, 1, true]} />
         <meshPhysicalMaterial
           color="#050606"
           roughness={0.2}
@@ -717,31 +718,31 @@ function BottleCap({ refObject }: { refObject: RefObject<THREE.Group | null> }) 
         />
       </mesh>
       <mesh position={[0, 0.36, 0]} renderOrder={49}>
-        <cylinderGeometry args={[0.302, 0.306, 0.022, 96]} />
+        <cylinderGeometry args={[0.302, 0.306, 0.022, 64]} />
         <meshPhysicalMaterial color="#050606" roughness={0.18} metalness={0.2} clearcoat={1} />
       </mesh>
       <mesh position={[0, -0.18, 0]} renderOrder={49}>
-        <cylinderGeometry args={[0.327, 0.327, 0.076, 96, 1, true]} />
+        <cylinderGeometry args={[0.327, 0.327, 0.076, 64, 1, true]} />
         <meshStandardMaterial color="#c89632" roughness={0.18} metalness={0.88} />
       </mesh>
       <mesh position={[0, 0.36, 0]} rotation={[Math.PI / 2, 0, 0]} renderOrder={49}>
-        <torusGeometry args={[0.305, 0.017, 14, 96]} />
+        <torusGeometry args={[0.305, 0.017, 10, 64]} />
         <meshStandardMaterial color="#080808" roughness={0.18} metalness={0.25} />
       </mesh>
       <mesh position={[0, -0.335, 0]} rotation={[Math.PI / 2, 0, 0]} renderOrder={49}>
-        <torusGeometry args={[0.316, 0.022, 14, 96]} />
+        <torusGeometry args={[0.316, 0.022, 10, 64]} />
         <meshStandardMaterial color="#060606" roughness={0.14} metalness={0.34} />
       </mesh>
       <mesh position={[0, -0.258, 0]} rotation={[Math.PI / 2, 0, 0]} renderOrder={49}>
-        <torusGeometry args={[0.312, 0.008, 10, 96]} />
+        <torusGeometry args={[0.312, 0.008, 8, 64]} />
         <meshStandardMaterial color="#101010" roughness={0.2} metalness={0.28} />
       </mesh>
       <mesh position={[0.325, 0.14, 0]} scale={[0.028, 0.052, 0.032]} renderOrder={51}>
-        <sphereGeometry args={[1, 18, 12]} />
+        <sphereGeometry args={[1, 12, 8]} />
         <meshPhysicalMaterial color="#060606" roughness={0.2} metalness={0.2} clearcoat={0.8} />
       </mesh>
       <mesh position={[-0.325, 0.14, 0]} scale={[0.028, 0.052, 0.032]} renderOrder={51}>
-        <sphereGeometry args={[1, 18, 12]} />
+        <sphereGeometry args={[1, 12, 8]} />
         <meshPhysicalMaterial color="#060606" roughness={0.2} metalness={0.2} clearcoat={0.8} />
       </mesh>
       <mesh position={[-0.13, 0.055, 0.314]} scale={[0.03, 0.58, 1]} renderOrder={50}>
@@ -797,10 +798,10 @@ function IngredientModel({ ingredient }: { ingredient: IngredientConfig }) {
   return (
     <group>
       <mesh position={[0, -0.03, -0.04]} scale={[1.12, 0.72, 1]}>
-        <circleGeometry args={[Math.max(width, height) * 0.42, 32]} />
+        <circleGeometry args={[Math.max(width, height) * 0.42, 24]} />
         <meshBasicMaterial color="#183d2a" transparent opacity={0.16} depthWrite={false} />
       </mesh>
-      <mesh castShadow renderOrder={24}>
+      <mesh renderOrder={24}>
         <planeGeometry args={[width, height]} />
         <meshBasicMaterial
           map={texture}
@@ -812,7 +813,7 @@ function IngredientModel({ ingredient }: { ingredient: IngredientConfig }) {
         />
       </mesh>
       <mesh position={[0, -height * 0.46, 0.02]}>
-        <sphereGeometry args={[0.035, 16, 10]} />
+        <sphereGeometry args={[0.035, 10, 8]} />
         <meshStandardMaterial color={ingredient.accent} emissive={ingredient.accent} emissiveIntensity={0.08} />
       </mesh>
     </group>
@@ -843,7 +844,7 @@ function BlendOilMerge({
   return (
     <group ref={groupRef} position={[0, 1.42, 0.44]} scale={0.001}>
       <mesh renderOrder={66}>
-        <shapeGeometry args={[liquidShape, 36]} />
+        <shapeGeometry args={[liquidShape, 20]} />
         <meshBasicMaterial
           ref={materialRef}
           color="#b46b18"
@@ -856,7 +857,7 @@ function BlendOilMerge({
         />
       </mesh>
       <mesh position={[0, -0.032, 0.012]} scale={[0.52, 0.36, 1]} renderOrder={67}>
-        <shapeGeometry args={[liquidShape, 30]} />
+        <shapeGeometry args={[liquidShape, 16]} />
         <meshBasicMaterial
           color="#8e4910"
           transparent
@@ -893,8 +894,8 @@ function OilOrb({
   }, []);
 
   return (
-    <mesh ref={meshRef} position={[0, 2.05, 0.1]} scale={0.04} castShadow renderOrder={64}>
-      <shapeGeometry args={[oilShape, 40]} />
+    <mesh ref={meshRef} position={[0, 2.05, 0.1]} scale={0.04} renderOrder={64}>
+      <shapeGeometry args={[oilShape, 24]} />
       <meshPhysicalMaterial
         ref={materialRef}
         color="#925715"
@@ -936,7 +937,7 @@ function PourPipe({
   return (
     <group position={[0, 1.08, 0.44]}>
       <mesh renderOrder={62}>
-        <tubeGeometry args={[oilCurve, 48, 0.04, 14, false]} />
+        <tubeGeometry args={[oilCurve, 30, 0.04, 8, false]} />
         <meshPhysicalMaterial
           ref={pipeMaterialRef}
           color="#f9e8bd"
@@ -951,7 +952,7 @@ function PourPipe({
         />
       </mesh>
       <mesh position={[0, 0, 0]} renderOrder={63}>
-        <tubeGeometry args={[oilCurve, 48, 0.024, 14, false]} />
+        <tubeGeometry args={[oilCurve, 30, 0.024, 8, false]} />
         <meshBasicMaterial
           ref={oilMaterialRef}
           color="#9b5b14"
@@ -977,7 +978,7 @@ function useBottleSurfaceTextures() {
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.wrapS = THREE.ClampToEdgeWrapping;
     texture.wrapT = THREE.ClampToEdgeWrapping;
-    texture.anisotropy = 8;
+    texture.anisotropy = 4;
   });
 
   return {

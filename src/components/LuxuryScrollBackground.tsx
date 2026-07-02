@@ -10,7 +10,7 @@ type LuxuryScrollBackgroundProps = {
   reducedMotion?: boolean;
 };
 
-const particles = Array.from({ length: 34 }, (_, index) => ({
+const particles = Array.from({ length: 16 }, (_, index) => ({
   x: (index * 29 + 11) % 100,
   y: (index * 47 + 17) % 100,
   size: 1 + (index % 4) * 0.45,
@@ -27,9 +27,8 @@ export function LuxuryScrollBackground({ reducedMotion = false }: LuxuryScrollBa
   const beamRef = useRef<HTMLDivElement>(null);
   const chromaRef = useRef<HTMLDivElement>(null);
   const particleRef = useRef<HTMLDivElement>(null);
-  const spotlightTarget = useRef({ x: 50, y: 42 });
-  const spotlightCurrent = useRef({ x: 50, y: 42 });
-  const frameRef = useRef<number | null>(null);
+  const pointerFrameRef = useRef<number | null>(null);
+  const pointerPositionRef = useRef({ x: 50, y: 42 });
 
   const particleNodes = useMemo(
     () =>
@@ -182,29 +181,28 @@ export function LuxuryScrollBackground({ reducedMotion = false }: LuxuryScrollBa
     const root = rootRef.current;
     if (!root || reducedMotion) return undefined;
 
-    const tick = () => {
-      const current = spotlightCurrent.current;
-      const target = spotlightTarget.current;
-      current.x += (target.x - current.x) * 0.07;
-      current.y += (target.y - current.y) * 0.07;
-      root.style.setProperty("--mouse-x", `${current.x}%`);
-      root.style.setProperty("--mouse-y", `${current.y}%`);
-      frameRef.current = window.requestAnimationFrame(tick);
+    const applyPointerPosition = () => {
+      const position = pointerPositionRef.current;
+      root.style.setProperty("--mouse-x", `${position.x}%`);
+      root.style.setProperty("--mouse-y", `${position.y}%`);
+      pointerFrameRef.current = null;
     };
 
     const handlePointerMove = (event: PointerEvent) => {
-      spotlightTarget.current = {
+      pointerPositionRef.current = {
         x: (event.clientX / window.innerWidth) * 100,
         y: (event.clientY / window.innerHeight) * 100,
       };
+      if (pointerFrameRef.current === null) {
+        pointerFrameRef.current = window.requestAnimationFrame(applyPointerPosition);
+      }
     };
 
     window.addEventListener("pointermove", handlePointerMove, { passive: true });
-    frameRef.current = window.requestAnimationFrame(tick);
 
     return () => {
       window.removeEventListener("pointermove", handlePointerMove);
-      if (frameRef.current !== null) window.cancelAnimationFrame(frameRef.current);
+      if (pointerFrameRef.current !== null) window.cancelAnimationFrame(pointerFrameRef.current);
     };
   }, [reducedMotion]);
 
@@ -225,16 +223,7 @@ export function LuxuryScrollBackground({ reducedMotion = false }: LuxuryScrollBa
       <div ref={particleRef} className={styles.particles}>
         {particleNodes}
       </div>
-      <svg className={styles.noise} viewBox="0 0 100 100" preserveAspectRatio="none">
-        <filter id="luxury-background-noise">
-          <feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="3" stitchTiles="stitch" />
-          <feColorMatrix type="saturate" values="0" />
-          <feComponentTransfer>
-            <feFuncA type="table" tableValues="0 0.32" />
-          </feComponentTransfer>
-        </filter>
-        <rect width="100" height="100" filter="url(#luxury-background-noise)" />
-      </svg>
+      <div className={styles.noise} />
       <div className={styles.mouseSpotlight} />
       <div className={styles.productHalo} />
       <div className={styles.vignette} />
